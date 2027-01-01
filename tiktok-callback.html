@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok OAuth Callback — poppy-affiliate</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; max-width: 780px; margin: 0 auto; padding: 24px 16px; color: #1f2937; background: #f8fafc; }
+    .card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    h1 { margin-top: 0; font-size: 1.5rem; color: #111827; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; margin-bottom: 12px; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+    .badge-idle { background: #e0f2fe; color: #075985; }
+    label { display: block; font-weight: 600; margin-top: 16px; margin-bottom: 6px; font-size: 0.92rem; color: #374151; }
+    textarea, input { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.88rem; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; color: #111827; }
+    textarea { resize: vertical; min-height: 76px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px; font-size: 0.92rem; font-weight: 600; transition: opacity 0.15s; }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: #111827; color: #ffffff; }
+    .btn-secondary { background: #e5e7eb; color: #111827; }
+    .note { margin-top: 16px; font-size: 0.88rem; color: #6b7280; }
+    .hidden { display: none; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.88rem; color: #6b7280; }
+    a { color: #2563eb; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="status-badge" class="badge badge-idle">OAuth Callback Endpoint</div>
+    <h1>TikTok OAuth — poppy-affiliate</h1>
+
+    <div id="view-idle">
+      <p>หน้านี้เป็น Redirect URI สำหรับรับรหัสยืนยันตัวตน (OAuth 2.0) ของแอป <strong>poppy-affiliate</strong></p>
+      <p class="note">หากต้องการเชื่อมต่อบัญชี TikTok ให้รันคำสั่ง <code>npm run tiktok:auth -- --url</code> แล้วเปิดลิงก์ที่ได้รับในเบราว์เซอร์ ระบบจะพากลับมาที่หน้านี้พร้อมปุ่มคัดลอกคำสั่งอัตโนมัติ</p>
+    </div>
+
+    <div id="view-error" class="hidden">
+      <p><strong>ไม่สามารถเชื่อมต่อ TikTok ได้:</strong></p>
+      <textarea id="err-box" readonly></textarea>
+    </div>
+
+    <div id="view-success" class="hidden">
+      <p>อนุญาตสิทธิ์เรียบร้อยแล้ว! กดปุ่ม <strong>Copy Command</strong> ด้านล่างแล้วนำไปวางรันใน Terminal เพื่อบันทึก Token:</p>
+
+      <label for="cmd-box">คำสั่งสำหรับรันใน Terminal (แนะนำ)</label>
+      <textarea id="cmd-box" readonly></textarea>
+
+      <div class="actions">
+        <button type="button" class="btn-primary" id="copy-cmd">Copy Command</button>
+        <button type="button" class="btn-secondary" id="copy-url">Copy Full URL</button>
+        <button type="button" class="btn-secondary" id="copy-code">Copy Code Only</button>
+      </div>
+
+      <label for="code-box">Authorization Code</label>
+      <input id="code-box" type="text" readonly />
+
+      <label for="state-box">State</label>
+      <input id="state-box" type="text" readonly />
+
+      <p class="note">ข้อมูลทั้งหมดประมวลผลเฉพาะบนเบราว์เซอร์ของคุณเท่านั้น ไม่มีการส่งต่อไปยังเซิร์ฟเวอร์ภายนอก สามารถปิดแท็บนี้ได้หลังรันคำสั่งเสร็จ</p>
+    </div>
+
+    <footer>
+      <a href="./tiktok-privacy.html">Privacy Policy</a> &nbsp;|&nbsp;
+      <a href="./tiktok-terms.html">Terms of Service</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      const state = params.get("state") || "";
+      const error = params.get("error");
+      const errorDesc = params.get("error_description") || "";
+
+      const badge = document.getElementById("status-badge");
+      const viewIdle = document.getElementById("view-idle");
+      const viewError = document.getElementById("view-error");
+      const viewSuccess = document.getElementById("view-success");
+
+      async function copyText(text, btn) {
+        const orig = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied!";
+        } catch {
+          const tmp = document.createElement("textarea");
+          tmp.value = text;
+          document.body.appendChild(tmp);
+          tmp.select();
+          document.execCommand("copy");
+          document.body.removeChild(tmp);
+          btn.textContent = "Copied!";
+        }
+        setTimeout(() => { btn.textContent = orig; }, 1800);
+      }
+
+      if (error) {
+        badge.className = "badge badge-err";
+        badge.textContent = "Authorization Failed";
+        viewIdle.classList.add("hidden");
+        viewError.classList.remove("hidden");
+        document.getElementById("err-box").value = error + (errorDesc ? ": " + errorDesc : "");
+        return;
+      }
+
+      if (code) {
+        const fullUrl = window.location.href;
+        const safeUrl = fullUrl.replace(/'/g, "'\\''");
+        const cmd = "npm run tiktok:auth -- --code '" + safeUrl + "'";
+
+        badge.className = "badge badge-ok";
+        badge.textContent = "Authorized";
+        viewIdle.classList.add("hidden");
+        viewSuccess.classList.remove("hidden");
+
+        document.getElementById("cmd-box").value = cmd;
+        document.getElementById("code-box").value = code;
+        document.getElementById("state-box").value = state;
+
+        document.getElementById("copy-cmd").addEventListener("click", (e) => copyText(cmd, e.currentTarget));
+        document.getElementById("copy-url").addEventListener("click", (e) => copyText(fullUrl, e.currentTarget));
+        document.getElementById("copy-code").addEventListener("click", (e) => copyText(code, e.currentTarget));
+      }
+    })();
+  </script>
+</body>
+</html>
